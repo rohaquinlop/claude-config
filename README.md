@@ -39,7 +39,7 @@ The Python hooks need these tools on `PATH`. Without them, the stop gate blocks 
   asks on risky git, `gh pr merge`, and `python`/`pip` commands; extend it
   with `~/.claude/guard-bash.json`. Tests: `uv run pytest`
 - `claude/skills/` — reusable skills (git commit conventions, PR creation,
-  codebase system-mapping, handoff docs, etc.)
+  handoff docs, etc.)
 
 ## What's intentionally excluded
 
