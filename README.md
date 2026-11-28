@@ -38,7 +38,9 @@ The Python hooks need these tools on `PATH`. Without them, the stop gate blocks 
   projects (`pyproject.toml`) only. `guard-bash.py` (needs
   [uv](https://docs.astral.sh/uv/)) checks every Bash call and denies or
   asks on risky git, `gh pr merge`, and `python`/`pip` commands; extend it
-  with `~/.claude/guard-bash.json`. Tests: `uv run pytest`
+  with `~/.claude/guard-bash.json`. A `<git-dir>/guard-bash/consent` file
+  records chat approval for branch, push and default-branch commit asks.
+  Tests: `uv run pytest`
 - `claude/skills/` — reusable skills (git commit conventions, PR creation,
   handoff docs, etc.)
 
