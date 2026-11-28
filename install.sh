@@ -57,6 +57,25 @@ link_tree() {
   done
 }
 
+prune_dead_links() {
+  local dir="$1" link
+  [ -d "$dir" ] || return 0
+  find "$dir" -type l | while IFS= read -r link; do
+    case "$(readlink "$link")" in
+      "$repo_dir"/*)
+        if [ ! -e "$link" ]; then
+          rm "$link"
+          echo "pruned: $link"
+        fi
+        ;;
+    esac
+  done
+}
+
+prune_dead_links "$target_dir/hooks"
+prune_dead_links "$target_dir/skills"
+prune_dead_links "$target_dir/agents"
+
 link_file "$repo_dir/CLAUDE.md" "$target_dir/CLAUDE.md"
 link_file "$repo_dir/settings.json" "$target_dir/settings.json"
 link_file "$repo_dir/statusline.sh" "$target_dir/statusline.sh"

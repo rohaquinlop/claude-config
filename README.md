@@ -15,7 +15,8 @@ cd claude-config
 This symlinks each file into `~/.claude/`, merging per-file into `hooks/`,
 `skills/`, and `agents/` (stow-style) so any local-only files there are left
 untouched. Anything it replaces is moved to
-`~/.claude-config-backup-<timestamp>/` first, nothing is deleted. Safe to
+`~/.claude-config-backup-<timestamp>/` first, nothing else is deleted; dead
+symlinks that point into this repo are removed. Safe to
 re-run any time to pick up repo updates.
 
 ## Requirements
