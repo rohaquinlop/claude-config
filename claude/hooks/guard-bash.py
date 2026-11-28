@@ -13,6 +13,11 @@ Optional config, `$CLAUDE_GUARD_BASH_CONFIG` or `~/.claude/guard-bash.json`:
 `{"default_branches": [...], "rules": [{"match": regex, "decision": "ask"|"deny", "reason": text}]}`.
 `default_branches` extends `main` and the repo's `origin/HEAD` branch. Each rule
 regex is searched in the command's words joined by single spaces.
+
+Consent file, `<git-dir>/guard-bash/consent`: `{"actions": ["branch", "push", "commit-default"]}`.
+The agent writes it after the user approves those actions in chat. Each listed action
+turns its `ask` rule into `allow` for that repo.
+Deny rules ignore it.
 """
 
 import json
@@ -22,7 +27,7 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass
-from enum import IntEnum
+from enum import IntEnum, StrEnum
 from functools import cached_property
 from pathlib import Path
 
@@ -31,6 +36,12 @@ class Decision(IntEnum):
     ALLOW = 0
     ASK = 1
     DENY = 2
+
+
+class Consent(StrEnum):
+    BRANCH = "branch"
+    PUSH = "push"
+    COMMIT_DEFAULT = "commit-default"
 
 
 @dataclass(frozen=True)
@@ -86,6 +97,8 @@ BRANCH_NON_CREATE = {"-d", "-D", "--delete", "-m", "-M", "--move", "-l", "--list
                      "-u", "--set-upstream-to", "--unset-upstream", "--edit-description",
                      "-a", "--all", "-r", "--remotes", "-v", "-vv", "--verbose", "--sort", "--format"}
 GH_WRITE_FLAGS = {"-f", "-F", "--field", "--raw-field", "--input"}
+CONSENT_FILE = "<git-dir>/guard-bash/consent"
+HEAD_MOVING = {"commit", "merge", "rebase", "cherry-pick", "am", "pull", "revert", "reset"}
 
 R_BRANCH = "ask the user before creating a branch (CLAUDE.md: no new branches unless asked)."
 R_COMMIT_DEFAULT = "committing on a default branch ({}): ask the user first."
@@ -99,6 +112,7 @@ R_ADD_ALL = "stage only the files you touched (no `git add .`/`-A`/`--all`, no `
 R_PYTHON = ("use uv, not python/pip: `uv run <script>`, `uv run -m <module>`, `uv add <pkg>`, "
             "`uv run --with <pkg> ...`, `uv venv`, `uvx <tool>`.")
 R_FETCH = "run `git fetch` first; remote-tracking refs are older than 10 minutes."
+R_CONSENT = 'If the user already approved this, add "{}" to "actions" in {}.'
 
 
 class Tokenizer:
@@ -270,11 +284,30 @@ class Repo:
         return ref.removeprefix("origin/") if ref else None
 
     @cached_property
+    def git_dir(self) -> Path | None:
+        path = self._git("rev-parse", "--absolute-git-dir")
+        return Path(path) if path else None
+
+    @cached_property
     def shepherd_active(self) -> bool:
-        git_dir = self._git("rev-parse", "--absolute-git-dir")
-        if not git_dir or not self.branch:
+        if not self.git_dir or not self.branch:
             return False
-        return (Path(git_dir) / "shepherd" / self.branch.replace("/", "__") / "state.json").is_file()
+        return (self.git_dir / "shepherd" / self.branch.replace("/", "__") / "state.json").is_file()
+
+    @cached_property
+    def consent_path(self) -> Path | None:
+        return self.git_dir / "guard-bash" / "consent" if self.git_dir else None
+
+    @cached_property
+    def consents(self) -> frozenset[Consent]:
+        if not self.consent_path or not self.consent_path.is_file():
+            return frozenset()
+        return frozenset(Consent(a) for a in json.loads(self.consent_path.read_text())["actions"])
+
+    def ask_unless_consented(self, action: Consent, reason: str) -> Finding | None:
+        if action in self.consents:
+            return None
+        return Finding(Decision.ASK, f"{reason} {R_CONSENT.format(action, self.consent_path or CONSENT_FILE)}")
 
     def fetch_age(self) -> float | None:
         path = self._git("rev-parse", "--path-format=absolute", "--git-path", "FETCH_HEAD")
@@ -299,7 +332,7 @@ class Guard:
         cwds: dict[tuple[int, ...], Path] = {(): cwd}
         heres: list[Path] = []
         scripts: list[tuple[str, Path]] = []
-        chained = False
+        head_moved = False
         for group, words in commands:
             argv = self._strip_prefix(words)
             here = self._group_cwd(cwds, group)
@@ -310,8 +343,9 @@ class Guard:
                 cwds[group] = self._change_dir(here, argv[1:])
                 continue
             scripts.extend((sub, here) for sub in self._shell_script(argv))
-            findings.extend(self._check(argv, here, chained))
-            chained = True
+            git = self._parse_git(argv, here)
+            findings.extend(self._check(argv, git, head_moved))
+            head_moved = head_moved or bool(git and git.sub in HEAD_MOVING)
         scripts.extend((sub, heres[k] if k < len(heres) else cwds[()]) for k, sub in nested)
         for sub, sub_cwd in scripts:
             findings.extend(self.evaluate(sub, sub_cwd))
@@ -353,7 +387,7 @@ class Guard:
                 return [argv[i + 1]]
         return []
 
-    def _check(self, argv: list[str], cwd: Path, chained: bool) -> list[Finding]:
+    def _check(self, argv: list[str], git: GitCall | None, head_moved: bool) -> list[Finding]:
         line = " ".join(argv)
         findings = [Finding(rule.decision, rule.reason)
                     for rule in self.config.rules if rule.pattern.search(line)]
@@ -361,16 +395,15 @@ class Guard:
         if PYTHON.fullmatch(name):
             findings.append(Finding(Decision.DENY, R_PYTHON))
         if name == "gh":
-            findings.extend(self._check_gh(argv[1:], chained))
-        git = self._parse_git(argv, cwd)
+            findings.extend(self._check_gh(argv[1:], head_moved))
         if git:
-            findings.extend(self._check_git(git, chained))
+            findings.extend(self._check_git(git, head_moved))
         return findings
 
-    def _check_gh(self, args: list[str], chained: bool) -> list[Finding]:
+    def _check_gh(self, args: list[str], head_moved: bool) -> list[Finding]:
         words = [a for a in args if not a.startswith("-")]
         if any(words[k:k + 2] == ["pr", "merge"] for k in range(len(words))):
-            return [Finding(Decision.DENY, R_MERGE)] + ([Finding(Decision.DENY, R_CHAIN)] if chained else [])
+            return [Finding(Decision.DENY, R_MERGE)] + ([Finding(Decision.DENY, R_CHAIN)] if head_moved else [])
         if "api" in words[:2] and self._is_api_merge(args):
             return [Finding(Decision.DENY, R_MERGE)]
         return []
@@ -383,10 +416,10 @@ class Guard:
         writes = method.upper() == "PUT" or any(a.split("=")[0] in GH_WRITE_FLAGS for a in args)
         return merge_path and writes
 
-    def _check_git(self, git: GitCall, chained: bool) -> list[Finding]:
+    def _check_git(self, git: GitCall, head_moved: bool) -> list[Finding]:
         repo = self.repo(git.cwd)
         findings = [f for rule in GIT_RULES if (f := rule(self, git, repo))]
-        if git.sub == "push" and chained:
+        if git.sub == "push" and head_moved:
             findings.append(Finding(Decision.DENY, R_CHAIN))
         return findings
 
@@ -428,9 +461,9 @@ def branch_rule(guard: Guard, git: GitCall, repo: Repo) -> Finding | None:
             any(not a.startswith("-") for a in args) and not set(args) & BRANCH_NON_CREATE),
         "worktree": args[:1] == ["add"] and has_flag(args, "", "-b", "-B"),
     }.get(git.sub, False)
-    if creates and not repo.shepherd_active:
-        return Finding(Decision.ASK, R_BRANCH)
-    return None
+    if not creates or repo.shepherd_active:
+        return None
+    return repo.ask_unless_consented(Consent.BRANCH, R_BRANCH)
 
 
 def commit_rule(guard: Guard, git: GitCall, repo: Repo) -> Finding | None:
@@ -441,7 +474,7 @@ def commit_rule(guard: Guard, git: GitCall, repo: Repo) -> Finding | None:
     if has_flag(git.args, "n", "--no-verify"):
         return Finding(Decision.DENY, R_NO_VERIFY)
     if repo.branch in guard.default_branches(repo):
-        return Finding(Decision.ASK, R_COMMIT_DEFAULT.format(repo.branch))
+        return repo.ask_unless_consented(Consent.COMMIT_DEFAULT, R_COMMIT_DEFAULT.format(repo.branch))
     return None
 
 
@@ -458,7 +491,7 @@ def push_rule(guard: Guard, git: GitCall, repo: Repo) -> Finding | None:
         return Finding(Decision.DENY, R_FORCE)
     if has_flag(git.args, "", "--no-verify"):
         return Finding(Decision.DENY, R_NO_VERIFY)
-    return None if repo.shepherd_active else Finding(Decision.ASK, R_PUSH)
+    return None if repo.shepherd_active else repo.ask_unless_consented(Consent.PUSH, R_PUSH)
 
 
 def reset_rule(guard: Guard, git: GitCall, repo: Repo) -> Finding | None:

@@ -22,6 +22,7 @@ class Case:
     shepherd: bool = False
     fetched_minutes_ago: int | None = None
     config: dict | None = None
+    consent: list[str] | str | None = None
 
 
 CASES = [Case(**raw) for raw in json.loads(CASES_FILE.read_text())]
@@ -38,6 +39,11 @@ def make_repo(root: Path, case: Case) -> Path:
         state = git_dir / "shepherd" / case.branch.replace("/", "__") / "state.json"
         state.parent.mkdir(parents=True)
         state.write_text("{}")
+    if case.consent is not None:
+        consent = git_dir / "guard-bash" / "consent"
+        consent.parent.mkdir()
+        raw = case.consent if isinstance(case.consent, str) else json.dumps({"actions": case.consent})
+        consent.write_text(raw)
     if case.fetched_minutes_ago is not None:
         fetch_head = git_dir / "FETCH_HEAD"
         fetch_head.write_text("")
