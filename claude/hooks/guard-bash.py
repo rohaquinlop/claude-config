@@ -97,7 +97,8 @@ BRANCH_NON_CREATE = {"-d", "-D", "--delete", "-m", "-M", "--move", "-l", "--list
                      "-u", "--set-upstream-to", "--unset-upstream", "--edit-description",
                      "-a", "--all", "-r", "--remotes", "-v", "-vv", "--verbose", "--sort", "--format"}
 GH_WRITE_FLAGS = {"-f", "-F", "--field", "--raw-field", "--input"}
-HEAD_MOVING = {"commit", "merge", "rebase", "cherry-pick", "am"}
+CONSENT_FILE = "<git-dir>/guard-bash/consent"
+HEAD_MOVING = {"commit", "merge", "rebase", "cherry-pick", "am", "pull", "revert", "reset"}
 
 R_BRANCH = "ask the user before creating a branch (CLAUDE.md: no new branches unless asked)."
 R_COMMIT_DEFAULT = "committing on a default branch ({}): ask the user first."
@@ -294,19 +295,19 @@ class Repo:
         return (self.git_dir / "shepherd" / self.branch.replace("/", "__") / "state.json").is_file()
 
     @cached_property
-    def consent_path(self) -> Path:
-        return (self.git_dir or Path("<git-dir>")) / "guard-bash" / "consent"
+    def consent_path(self) -> Path | None:
+        return self.git_dir / "guard-bash" / "consent" if self.git_dir else None
 
     @cached_property
     def consents(self) -> frozenset[Consent]:
-        if not self.consent_path.is_file():
+        if not self.consent_path or not self.consent_path.is_file():
             return frozenset()
         return frozenset(Consent(a) for a in json.loads(self.consent_path.read_text())["actions"])
 
     def ask_unless_consented(self, action: Consent, reason: str) -> Finding | None:
         if action in self.consents:
             return None
-        return Finding(Decision.ASK, f"{reason} {R_CONSENT.format(action, self.consent_path)}")
+        return Finding(Decision.ASK, f"{reason} {R_CONSENT.format(action, self.consent_path or CONSENT_FILE)}")
 
     def fetch_age(self) -> float | None:
         path = self._git("rev-parse", "--path-format=absolute", "--git-path", "FETCH_HEAD")
