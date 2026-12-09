@@ -49,7 +49,7 @@ collect() {
 $(grep -v '^    at ' "$state/$1.log")"
 }
 on_files() {
-	printf '%s\n' "$files" | tr '\n' '\0' | limited xargs -0 "$@"
+	printf '%s\n' "$files" | tr '\n' '\0' | limited xargs -0 sh -c '"$@"' _ "$@"
 }
 pytest_gate >"$state/pytest.log" 2>&1 &
 pytest_pid=$!
