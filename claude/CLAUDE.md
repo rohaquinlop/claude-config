@@ -17,6 +17,7 @@ Each rule says why it exists. Hooks enforce the hard boundaries (branch, commit 
 ## Git and shipping
 
 - Conventional commits (feat/fix/refactor/docs, scoped), small and logical. They feed review and changelogs.
+- Check `git status` before committing and leave out pre-staged changes you did not make (`git mv`/`rm`). Sweeping them in mixes another change into yours.
 - Keep `.claude/shepherd/` state, scratchpad files, backups, `.env` files and credentials out of commits. Some of these repos are public.
 - For feature and bug work, use `/shepherd:run <issue | Jira key | story>`. It runs study, review and the PR, and invoking it is consent for that change's branch, commits, pushes and PR replies. For a bug with an unknown cause, start with `/shepherd:diagnose`.
 - Live runs against remote environments may need VPN and project env vars. Check first. If one is missing, give me the exact command to run; a retry without access fails the same way.
