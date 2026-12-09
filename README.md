@@ -26,6 +26,8 @@ The Python hooks need these tools on `PATH`. Without them, the stop gate blocks 
 - [complexipy](https://github.com/rohaquinlop/complexipy), used by `py-post-edit.sh` and `py-stop-gate.sh`: `uv tool install complexipy`
 - [jscpd](https://github.com/kucherenko/jscpd) v4, used by `py-stop-gate.sh`: `bun add -g jscpd@4` (v5 adds color codes to its output)
 
+`install.sh` needs [jq](https://jqlang.org) for the `strip-automode` git filter and stops if it is missing.
+
 ## What's here
 
 - `claude/CLAUDE.md` — global instructions (all projects)
@@ -49,9 +51,14 @@ The Python hooks need these tools on `PATH`. Without them, the stop gate blocks 
 Anything project-, org-, or machine-specific never leaves your local
 `~/.claude/`: session history, `projects/`, `plans/`, caches, telemetry,
 usage data, and `settings.local.json` (per-machine permission allowlist).
-The `autoMode.environment` block that Claude Code auto-populates with your
-org/repo details is also excluded — regenerate it locally if you use
-Auto Mode.
+Claude Code writes an `autoMode` block with your org/repo details into
+`~/.claude/settings.json`, which is a symlink to `claude/settings.json`.
+`.gitattributes` runs `claude/settings.json` through the `strip-automode`
+git filter (`jq --indent 2 'del(.autoMode)'`), which `install.sh` registers
+in the clone's git config. `git add` stages the file without `autoMode`; the
+working file keeps it. CI runs `tests/test_public_config.py`, which fails if
+`autoMode`, a `/Users/` path, or an email address is committed under
+`claude/`.
 
 ## Before you push changes back here
 
