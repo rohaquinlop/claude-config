@@ -1,7 +1,7 @@
 ---
 name: git-commit
 description: >
-    Commit message conventions and git commit execution rules. MUST be loaded
+    Commit message conventions and git commit execution rules. Load it
     before running any git commit command. Invoke whenever the user asks to
     commit changes, stage files, or create a commit — even without an
     explicit slash command.
