@@ -5,6 +5,14 @@ repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/claude"
 target_dir="$HOME/.claude"
 backup_dir="$HOME/.claude-config-backup-$(date +%Y%m%d%H%M%S)"
 
+if ! command -v jq >/dev/null 2>&1; then
+  echo "install.sh: jq is required for the strip-automode git filter; install jq and re-run" >&2
+  exit 1
+fi
+git -C "$repo_dir" config filter.strip-automode.clean "jq --indent 2 'del(.autoMode)'"
+git -C "$repo_dir" config filter.strip-automode.smudge cat
+git -C "$repo_dir" config filter.strip-automode.required true
+
 mkdir -p "$target_dir"
 
 # Symlink one file (or whole dir, when dst doesn't exist yet — stow-style folding).
