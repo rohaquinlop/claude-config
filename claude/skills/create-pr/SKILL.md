@@ -2,7 +2,7 @@
 name: create-pr
 description: >
     Create a GitHub Pull Request, or write a PR description, with title/body generated
-    from the git diff. Supports optional target branch (defaults to main). MUST be loaded
+    from the git diff. Supports optional target branch (defaults to main). Load it
     before creating or writing a PR description. Invoke whenever the user asks to create a
     PR, open a pull request, summarize branch changes, or submit changes via GitHub CLI.
 ---
@@ -33,8 +33,8 @@ When generating the PR description:
 
 Output requirements:
 
-- MUST use the write tool to create or update `PR_DESCRIPTION.md`.
-- MUST NOT only print the PR description in chat unless the user explicitly asks for chat-only output.
+- Use the write tool to create or update `PR_DESCRIPTION.md`.
+- Print the description only in chat when the user asks for chat-only output.
 - If `PR_DESCRIPTION.md` was not written, the task is incomplete.
 
 ### Template
@@ -63,11 +63,11 @@ Brief context on why this change is needed.
 
 ## Line wrapping — do not hard-wrap
 
-GitHub renders **every single newline in a PR body as a literal `<br>`**. Hard-wrapped prose therefore displays with breaks mid-sentence, giving the description a ragged, "jumpy" look instead of clean full-width paragraphs.
+GitHub renders every newline in a PR body as a literal `<br>`. Hard-wrapped prose therefore displays with breaks mid-sentence, giving the description a ragged, "jumpy" look instead of clean full-width paragraphs.
 
 Write each paragraph, bullet, and numbered item as **one unwrapped line**, however long it gets, and let GitHub do the wrapping.
 
-- Do NOT wrap prose at 80 or 100 columns, even when the repo's code style does. That convention applies to code, not to PR bodies.
+- Do not wrap prose at 80 or 100 columns, even when the repo's code style does. That convention applies to code, not to PR bodies.
 - One bullet = one line. No indented continuation lines underneath a bullet.
 - Use blank lines only to separate blocks: between paragraphs, and around headings, lists, tables and code fences.
 - Table rows are single lines already — keep them that way.
@@ -118,7 +118,7 @@ If something like that seems worth saying, raise it with the user directly in co
    - If `gh` is not authenticated, report error and stop.
 
 5. **Verify line wrapping** with the `body_html` check above — expect `0`.
-6. **Report result**: output the PR URL and a summary. Do NOT delete `PR_DESCRIPTION.md` — leave it for reference.
+6. **Report result**: output the PR URL and a summary. Leave `PR_DESCRIPTION.md` in place for reference.
 
 ## Edge Cases
 
