@@ -56,7 +56,8 @@ def test_tracked_file_has_no_private_data(path: str) -> None:
 
 def test_install_filter_strips_automode(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
-    shutil.copytree(ROOT / "claude", repo / "claude")
+    (repo / "claude").mkdir(parents=True)
+    shutil.copy2(ROOT / SETTINGS, repo / SETTINGS)
     for name in ("install.sh", ".gitattributes"):
         shutil.copy2(ROOT / name, repo / name)
     git("init", "-q", cwd=tmp_path / "repo")
@@ -74,3 +75,14 @@ def test_install_filter_strips_automode(tmp_path: Path) -> None:
     assert "autoMode" not in staged
     assert staged == {k: v for k, v in data.items() if k != "autoMode"}
     assert "autoMode" in json.loads(settings.read_text())
+
+
+def test_install_fails_without_jq(tmp_path: Path) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for tool in ("dirname", "date"):
+        (bin_dir / tool).symlink_to(shutil.which(tool))
+    result = subprocess.run(["/bin/bash", str(ROOT / "install.sh")], check=False, capture_output=True,
+                            text=True, env={"PATH": str(bin_dir), "HOME": str(tmp_path / "home")})
+    assert result.returncode == 1
+    assert "jq is required" in result.stderr

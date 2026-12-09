@@ -56,7 +56,8 @@ Claude Code writes an `autoMode` block with your org/repo details into
 `.gitattributes` runs `claude/settings.json` through the `strip-automode`
 git filter (`jq --indent 2 'del(.autoMode)'`), which `install.sh` registers
 in the clone's git config. `git add` stages the file without `autoMode`; the
-working file keeps it. CI runs `tests/test_public_config.py`, which fails if
+working file keeps it until a checkout or pull rewrites `settings.json`, then
+Claude Code regenerates it. CI runs `tests/test_public_config.py`, which fails if
 `autoMode`, a `/Users/` path, or an email address is committed under
 `claude/`.
 
