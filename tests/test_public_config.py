@@ -81,7 +81,9 @@ def test_install_fails_without_jq(tmp_path: Path) -> None:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     for tool in ("dirname", "date"):
-        (bin_dir / tool).symlink_to(shutil.which(tool))
+        found = shutil.which(tool)
+        assert found
+        (bin_dir / tool).symlink_to(found)
     result = subprocess.run(["/bin/bash", str(ROOT / "install.sh")], check=False, capture_output=True,
                             text=True, env={"PATH": str(bin_dir), "HOME": str(tmp_path / "home")})
     assert result.returncode == 1
