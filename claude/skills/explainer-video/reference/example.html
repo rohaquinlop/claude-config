@@ -1,0 +1,382 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>PR Reviewer Build</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&display=block" rel="stylesheet">
+<style>
+:root {
+  --base: #24273a; --mantle: #1e2030; --crust: #181926;
+  --s0: #363a4f; --s1: #494d64; --s2: #5b6078;
+  --o0: #6e738d; --o1: #8087a2; --o2: #939ab7;
+  --sub0: #a5adcb; --sub1: #b8c0e0; --text: #cad3f5;
+  --lav: #b7bdf8; --blue: #8aadf4; --sapph: #7dc4e4; --sky: #91d7e3;
+  --teal: #8bd5ca; --green: #a6da95; --yellow: #eed49f; --peach: #f5a97f;
+  --red: #ed8796; --mauve: #c6a0f6; --pink: #f5bde6;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1080px; height: 1350px; overflow: hidden; background: var(--base); }
+body { color: var(--text); font-family: "JetBrains Mono", Menlo, monospace; }
+#world {
+  position: absolute; left: 0; top: 0; width: 1080px; height: 1600px; transform-origin: 0 0;
+  background-image: radial-gradient(var(--s0) 1.6px, transparent 1.7px);
+  background-size: 40px 40px; background-position: 10px 10px;
+}
+.block {
+  position: absolute; border-radius: 14px; background: var(--mantle);
+  border: 2px solid var(--s1); padding: 16px 20px 14px 26px; overflow: hidden;
+}
+.block::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--c); }
+.block .ttl { font-weight: 700; font-size: 21px; color: var(--c); margin-bottom: 10px; }
+.block .ln { font-size: 21px; line-height: 1.5; color: var(--sub1); white-space: pre; }
+.block .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.block .chip { font-size: 16px; padding: 4px 10px; border-radius: 8px; background: var(--s0); color: var(--teal); }
+.badge {
+  position: absolute; transform: translate(-100%, -50%); font-size: 16px; font-weight: 700; padding: 4px 10px;
+  border-radius: 8px; color: var(--crust); opacity: 0;
+}
+.wlabel { position: absolute; font-size: 30px; font-weight: 700; opacity: 0; }
+svg#links { position: absolute; left: 0; top: 0; overflow: visible; }
+#packet {
+  position: absolute; z-index: 5; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%;
+  background: var(--yellow); box-shadow: 0 0 0 6px rgba(238,212,159,.25), 0 0 28px 6px rgba(238,212,159,.45); opacity: 0;
+}
+#hud { position: absolute; inset: 0; pointer-events: none; }
+#band { position: absolute; left: 0; right: 0; top: 0; height: 96px; background: var(--base); }
+.hdr { position: absolute; top: 44px; font-size: 22px; }
+.slot { position: absolute; left: 60px; width: 960px; opacity: 0; }
+.s-title { top: 1078px; font-size: 34px; font-weight: 800; color: var(--text); }
+.s-title .n { color: var(--mauve); margin-right: 16px; }
+.s-text { top: 1132px; font-size: 28px; line-height: 1.5; color: var(--sub1); }
+.s-text b { color: var(--text); font-weight: 700; }
+#rule { position: absolute; left: 60px; right: 60px; top: 1050px; height: 2px; background: var(--s0); }
+#intro { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 80px; gap: 34px; background: var(--base); }
+#intro h1 { font-size: 66px; line-height: 1.18; font-weight: 800; letter-spacing: -1px; }
+#intro h1 em { font-style: normal; color: var(--mauve); }
+#intro p { font-size: 28px; line-height: 1.5; color: var(--o2); }
+.cursor { display: inline-block; width: 0.55em; height: 1em; background: var(--mauve); vertical-align: -0.12em; margin-left: 6px; }
+#mark { position: absolute; right: 60px; bottom: 22px; z-index: 10; font-size: 21px; color: var(--o2); }
+#mark b { color: var(--text); font-weight: 700; }
+#progress { position: absolute; left: 0; bottom: 0; height: 6px; background: var(--mauve); }
+</style>
+</head>
+<body>
+<div id="world"><svg id="links" width="1080" height="1600"></svg><div id="packet"></div></div>
+<div id="hud">
+  <div id="band"></div>
+  <div class="hdr" style="left:60px"><span style="color:var(--o1)">~/pydantic-ai-harness-learning</span><span style="color:var(--text)">/examples</span></div>
+  <div class="hdr" id="step" style="right:60px;color:var(--o1)"></div>
+  <div id="rule"></div>
+  <div id="progress"></div>
+</div>
+<div id="intro">
+  <h1>An agent is only<br>as good as its <em>harness</em>.</h1>
+  <p id="beat2" style="color:var(--sub1)">The harness is the code around the model:<br>its tools, limits and checks.</p>
+  <p id="beat3">Pydantic AI gives you the pieces to build one.<br>This is a PR reviewer, built piece by piece.<span class="cursor" id="cur"></span></p>
+</div>
+<div id="mark">github.com/<b>rohaquinlop</b></div>
+
+<script>
+const STORY_END = 76;
+const SEGS = [
+  { a: 0.3, rest: 7.6, hold: 1.5, say: "An agent is only as good as its harness: the code around the model. Pydantic AI gives you the pieces to build one. Here's a P.R. reviewer, built piece by piece." },
+  { a: 9, rest: 13.8, hold: 1, say: "A review has a shape: findings, or current at a commit. As a type, every other piece can trust it, without parsing text." },
+  { a: 14, rest: 19.8, hold: 2.5, say: "The bundle freezes the input from git. The tools can only read the target branch. And the state caps how many calls a round can spend." },
+  { a: 20, rest: 25.8, hold: 2.5, say: "The agent ties it together. It must return that type, and Pydantic AI's output validator checks the answer. A bad one goes back as a retry." },
+  { a: 26, rest: 30.8, hold: 1.5, say: "Tests swap the model for a script, so the wiring runs offline. Evals plant bugs in tiny repos, and check the verdict." },
+  { a: 31, rest: 35.8, hold: 1.5, say: "On GitHub, a maintainer's label approves each run, so pushes alone never spend tokens." },
+  { a: 36, rest: 39.3, hold: 1.5, say: "Then the hand-written tools are swapped for Pydantic AI harness capabilities. The agent and the validator stay the same." },
+  { a: 39.5, rest: 42.8, hold: 2.5, say: "Read-only files. The repo's rules, loaded. A budget on tool calls. And a final answer at the limit, instead of an error." },
+  { a: 43, rest: 44.0, hold: 0, say: "Here's an example run. A maintainer adds the label." },
+  { a: 46.2, rest: 46.8, hold: 1.5, say: "The bundle is built." },
+  { a: 47.6, rest: 48.4, hold: 1, say: "The agent reads the branch." },
+  { a: 49.6, rest: 50.2, hold: 2, say: "Its first answer names a file outside the diff and the repo. Retry." },
+  { a: 51.9, rest: 52.6, hold: 1.2, say: "The second one passes." },
+  { a: 53.6, rest: 54.5, hold: 1.5, say: "And the findings land on the P.R. as one review." },
+  { a: 56, rest: 59.6, hold: 0, say: "The same shape carries over to new jobs." },
+  { a: 59.8, rest: 61.8, hold: 1.5, say: "The U.I. Q.A. reviewer uses a real browser instead of files." },
+  { a: 62, rest: 67.8, hold: 1.5, say: "The incident triager reads logs and metrics, and its validator only accepts evidence refs that a tool printed." },
+  { a: 68, rest: 74, hold: 0, say: "All the examples are open source. The link is in the post. Start with the P.R. reviewer." },
+];
+const GAP = 0.5, LEAD = 0.15, MIN_SPEED = 0.8, MAX_SPEED = 1.6;
+let KNOTS = [[0, 0]];
+let TOTAL = STORY_END;
+const lerpKnots = (x, from, to) => {
+  for (let i = 1; i < KNOTS.length; i++) {
+    const p = KNOTS[i - 1], q = KNOTS[i];
+    if (x <= q[from] && q[from] > p[from]) return p[to] + (q[to] - p[to]) * (x - p[from]) / (q[from] - p[from]);
+  }
+  return KNOTS[KNOTS.length - 1][to];
+};
+const storyTime = v => lerpKnots(v, 0, 1);
+const videoTime = st => lerpKnots(st, 1, 0);
+function setNarration(durs) {
+  let v = 0, s = 0;
+  KNOTS = [[0, 0]];
+  SEGS.forEach((g, i) => {
+    const end = i + 1 < SEGS.length ? SEGS[i + 1].a : STORY_END;
+    if (g.a > s) { v += g.a - s; KNOTS.push([v, g.a]); }
+    const span = end - g.a;
+    const want = durs ? durs[i] + GAP : span + g.hold;
+    const k = durs ? Math.min(Math.max(span / want, MIN_SPEED), MAX_SPEED) : 1;
+    const hold = Math.max(0, want - span / k);
+    v += (g.rest - g.a) / k; KNOTS.push([v, g.rest]);
+    if (hold > 0) { v += hold; KNOTS.push([v, g.rest]); }
+    v += (end - g.rest) / k; KNOTS.push([v, end]);
+    s = end;
+  });
+  TOTAL = v;
+  window.TOTAL = TOTAL;
+  return SEGS.map(g => videoTime(g.a) + LEAD);
+}
+const clamp = x => Math.min(Math.max(x, 0), 1);
+const outCubic = x => 1 - Math.pow(1 - clamp(x), 3);
+const inCubic = x => Math.pow(clamp(x), 3);
+const inOut = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const outBack = (x, s = 1.1) => { x = clamp(x); return 1 + (s + 1) * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2); };
+const world = document.getElementById('world');
+const svg = document.getElementById('links');
+const hud = document.getElementById('hud');
+
+const B = [
+  { id: 'models', x: 270, y: 250, w: 350, h: 170, c: 'blue', t0: 9.3, from: [0, -520],
+    ttl: 'models/output.py', ln: ['Finding(file, line,', '  rubric, problem, fix)', 'Findings | Current'] },
+  { id: 'bundle', x: 670, y: 250, w: 350, h: 170, c: 'sapph', t0: 14.3, from: [420, 0],
+    ttl: 'bundle.py', ln: ['git diff base...HEAD', '  -> Bundle', 'policy base = target'] },
+  { id: 'tools', x: 270, y: 450, w: 350, h: 170, c: 'green', t0: 14.8, from: [0, 600], t1: 37, to: [0, 50],
+    ttl: 'tools.py', ln: ['read_file  glob  grep', 'read-only, scoped to', 'the policy base'] },
+  { id: 'state', x: 270, y: 650, w: 350, h: 130, c: 'lav', t0: 15.3, from: [0, 600],
+    ttl: 'state.py', ln: ['3 review calls, +1', 'verify if findings'] },
+  { id: 'agent', x: 670, y: 450, w: 350, h: 170, c: 'mauve', t0: 20.3, from: [0, -620],
+    ttl: 'agent.py', ln: ['Agent(output_type=', '  Findings | Current,', '  deps_type=ReviewDeps)'] },
+  { id: 'valid', x: 670, y: 650, w: 350, h: 155, c: 'red', t0: 21.6, from: [420, 0],
+    ttl: 'output_validator', ln: ['unknown file -> retry', 'wrong sha    -> retry', 'placeholder  -> retry'] },
+  { id: 'tests', x: 270, y: 830, w: 350, h: 130, c: 'yellow', t0: 26.3, from: [-700, 0],
+    ttl: 'tests/ + evals/', ln: ['FunctionModel, offline', 'planted-bug repos'] },
+  { id: 'github', x: 670, y: 830, w: 350, h: 130, c: 'peach', t0: 31.3, from: [700, 0],
+    ttl: 'github.py + workflow', ln: ['label -> run -> review', 'inline comments'] },
+  { id: 'harness', x: 270, y: 450, w: 350, h: 195, c: 'teal', t0: 37.8, from: [0, -700], s: 0.3,
+    ttl: 'harness capabilities', ln: ['FileSystem(read_only)', 'RepoContext()', 'ToolBudgets(total=40)', 'WrapUpAtLimits()'] },
+  { id: 'ui_agent', x: 270, y: 1150, w: 350, h: 130, c: 'mauve', t0: 57.6, from: [400, -700], fs: 21,
+    ttl: 'agent.py', ln: ['Agent(output_type=', '  QAFindings|QAPassed)'] },
+  { id: 'ui_valid', x: 270, y: 1300, w: 350, h: 110, c: 'red', t0: 58.0, from: [400, -650], fs: 21,
+    ttl: 'output_validator', ln: ['off-preview URL -> retry'] },
+  { id: 'ui_browser', x: 270, y: 1430, w: 350, h: 150, c: 'sky', t0: 58.6, from: [0, -980], fs: 21,
+    ttl: 'PlaywrightBrowser', ln: ['+ ToolBudgets(40)', '+ WrapUpAtLimits'] },
+  { id: 'it_agent', x: 670, y: 1150, w: 350, h: 130, c: 'mauve', t0: 62.4, from: [0, -700], fs: 21,
+    ttl: 'agent.py', ln: ['Agent(output_type=', '  Triage)'] },
+  { id: 'it_valid', x: 670, y: 1300, w: 350, h: 110, c: 'red', t0: 62.8, from: [520, 0], fs: 21,
+    ttl: 'check_grounded', ln: ['cite only tool output'] },
+  { id: 'it_tools', x: 670, y: 1430, w: 350, h: 150, c: 'green', t0: 63.4, from: [520, 0], fs: 21,
+    ttl: 'tools.py', ln: ['page and aggregate', 'large logs + metrics'] },
+];
+
+const LINKS = [
+  { d: 'M620,335 H645 V500 H670', t0: 21.2, c: 'o0' },
+  { d: 'M845,420 V450', t0: 21.0, c: 'o0' },
+  { d: 'M620,535 H670', t0: 21.4, c: 'o0', t1: 36.8 },
+  { d: 'M620,535 H670', t0: 38.8, c: 'teal' },
+  { d: 'M620,710 H645 V585 H670', t0: 21.6, c: 'o0' },
+  { d: 'M845,620 V650', t0: 22.2, c: 'o0' },
+  { d: 'M845,805 V830', t0: 32.2, c: 'o0' },
+  { d: 'M1020,690 C1066,690 1066,560 1020,560', t0: 49.9, c: 'red', dash: true },
+  { d: 'M445,1280 V1300 M445,1410 V1430', t0: 59.2, c: 'o0' },
+  { d: 'M845,1280 V1300 M845,1410 V1430', t0: 64.0, c: 'o0' },
+];
+
+const LABELS = [
+  { x: 270, y: 196, t0: 56.6, c: 'text', s: 'pr_reviewer' },
+  { x: 270, y: 1096, t0: 57.2, c: 'sky', s: 'ui_qa_reviewer' },
+  { x: 670, y: 1096, t0: 62.0, c: 'green', s: 'incident_triager' },
+];
+
+const BADGES = [
+  { on: 'valid', s: 'ModelRetry', c: 'red', t0: 49.8, t1: 51.6 },
+  { on: 'valid', s: 'accepted', c: 'green', t0: 52.2, t1: 56 },
+  { on: 'github', s: 'posted', c: 'peach', t0: 53.8, t1: 56 },
+  { on: 'harness', s: 'reading', c: 'teal', t0: 48.2, t1: 49.0 },
+  { on: 'bundle', s: 'built', c: 'sapph', t0: 46.4, t1: 47.2 },
+];
+
+const curve = (p0, p1, p2, p3, n) => Array.from({ length: n }, (_, i) => {
+  const u = (i + 1) / n, v = 1 - u;
+  return [v*v*v*p0[0] + 3*v*v*u*p1[0] + 3*v*u*u*p2[0] + u*u*u*p3[0],
+          v*v*v*p0[1] + 3*v*v*u*p1[1] + 3*v*u*u*p2[1] + u*u*u*p3[1]];
+});
+const ROUTE = [[43.0, 845, 895], [44.3, 845, 895], [45.1, 1045, 895], [45.9, 1045, 335], [46.4, 845, 335],
+  [47.0, 845, 335], [47.6, 845, 535], [48.2, 445, 535], [48.7, 445, 535], [49.3, 845, 535], [49.8, 845, 725],
+  [50.6, 845, 725], [50.9, 1020, 690]];
+curve([1020, 690], [1066, 690], [1066, 560], [1020, 560], 8).forEach((p, i) => ROUTE.push([50.9 + (i + 1) * 0.07, p[0], p[1]]));
+ROUTE.push([51.75, 845, 535], [52.2, 845, 725], [53.0, 845, 725], [53.8, 845, 895], [56.0, 845, 895]);
+
+const CAM = [[0, 1.2, -234, -110], [56.2, 1.2, -234, -110], [58.6, 0.636, 130, 25], [59.8, 0.636, 130, 25], [61.2, 1.25, -266, -1210], [68, 1.25, -266, -1210], [70.2, 0.636, 130, 25], [STORY_END, 0.636, 130, 25]];
+
+const SLOTS = {
+  's-title': [
+    [9, 14, '<span class="n">01</span>a review has a shape'],
+    [14, 20, '<span class="n">02</span>what the reviewer sees and spends'],
+    [20, 26, '<span class="n">03</span>the agent ties it together'],
+    [26, 31, '<span class="n">04</span>how it is tested'],
+    [31, 36, '<span class="n">05</span>where it runs'],
+    [36, 43, '<span class="n">06</span>swap in the harness'],
+    [43, 56, '<span class="n">07</span>one review, step by step'],
+    [56, 68, '<span class="n">08</span>same blocks, new jobs'],
+    [68, STORY_END + 1, 'the examples are open'],
+  ],
+  's-text': [
+    [9, 14, 'A review is either findings or "current at &lt;sha&gt;". As a <b>type</b>, every other piece can trust it instead of parsing text.'],
+    [14, 20, '<b>bundle.py</b> freezes the input from git. <b>tools.py</b> lets the model read the target branch and nothing else. <b>state.py</b> caps the calls a round can spend.'],
+    [20, 26, 'The <b>agent</b> gets the bundle, calls the tools, and must return the type. Pydantic AI\'s <b>output_validator</b> checks it against the bundle. A bad answer goes back as a retry.'],
+    [26, 31, '<b>Tests</b> swap the model for a script, so the wiring runs offline. <b>Evals</b> plant one bug per tiny repo, plus one clean repo, and check the verdict.'],
+    [31, 36, 'A maintainer\'s <b>pr-reviewer: run</b> label approves each run, so pushes alone never spend tokens. The workflow posts the findings as a review with inline comments.'],
+    [36, 39.5, 'The hand-written tools become <b>pydantic-ai-harness</b> capabilities. The agent and the validator stay the same.'],
+    [39.5, 43, '<b>FileSystem</b> cannot write. <b>RepoContext</b> loads repo rules. <b>ToolBudgets</b> caps tool calls. <b>WrapUpAtLimits</b> gives a final answer at the limit, not an error.'],
+    [43, 46.2, 'An example run. A maintainer adds the <b>pr-reviewer: run</b> label.'],
+    [46.2, 47.6, '<b>bundle.py</b> builds the input: diff, task, target SHA.'],
+    [47.6, 49.6, 'The agent reads the target branch through <b>FileSystem</b>.'],
+    [49.6, 51.9, 'The first answer names a file that is not in the diff or the repo. <b>ModelRetry</b>.'],
+    [51.9, 53.6, 'The second answer passes the validator.'],
+    [53.6, 56, 'The findings land on the PR as one review, with inline comments on the diff.'],
+    [56, 59.8, 'The shape carries over: a typed output and a validator.'],
+    [59.8, 62, '<b>ui_qa_reviewer</b> swaps file reading for a real browser.'],
+    [62, 68, '<b>incident_triager</b> swaps in log and metric tools. Its validator only accepts evidence refs that a tool printed.'],
+    [68, STORY_END + 1, '<b>github.com/rohaquinlop/pydantic-ai-harness-learning</b><br>Start in examples/pr_reviewer. Built with Pydantic AI and pydantic-ai-harness.'],
+  ],
+};
+const STEPS = [[9, '01'], [14, '02'], [20, '03'], [26, '04'], [31, '05'], [36, '06'], [43, '07'], [56, '08'], [68, '']];
+
+const el = (tag, cls, parent, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; parent.appendChild(e); return e; };
+
+const blockEls = B.map(b => {
+  const e = el('div', 'block', world);
+  Object.assign(e.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' });
+  e.style.setProperty('--c', `var(--${b.c})`);
+  el('div', 'ttl', e, b.ttl);
+  if (b.chips) { const c = el('div', 'chips', e); b.chips.forEach(s => el('span', 'chip', c, s)); }
+  b.lnEls = (b.ln || []).map(s => { const l = el('div', 'ln', e); l.textContent = s; if (b.fs) l.style.fontSize = b.fs + 'px'; return l; });
+  if (b.fs) e.querySelector('.ttl').style.fontSize = (b.fs + 3) + 'px';
+  return { b, e };
+});
+const byId = Object.fromEntries(blockEls.map(x => [x.b.id, x]));
+
+const badgeEls = BADGES.map(g => {
+  const b = byId[g.on].b;
+  const e = el('div', 'badge', world, g.s);
+  Object.assign(e.style, { left: (b.x + b.w - 12) + 'px', top: b.y + 'px' });
+  e.style.background = `var(--${g.c})`;
+  return { g, e };
+});
+
+const NS = 'http://www.w3.org/2000/svg';
+const linkEls = LINKS.map(l => {
+  const p = document.createElementNS(NS, 'path');
+  p.setAttribute('d', l.d); p.setAttribute('fill', 'none'); p.setAttribute('stroke', `var(--${l.c})`);
+  p.setAttribute('stroke-width', '3'); p.setAttribute('pathLength', '1'); p.setAttribute('stroke-linecap', 'round');
+  if (l.dash) { p.setAttribute('stroke-dasharray', '0.04 0.03'); }
+  svg.appendChild(p);
+  return { l, p };
+});
+
+const labelEls = LABELS.map(l => {
+  const e = el('div', 'wlabel', world, l.s);
+  Object.assign(e.style, { left: l.x + 'px', top: l.y + 'px', color: `var(--${l.c})` });
+  return { l, e };
+});
+
+const slotEls = Object.entries(SLOTS).flatMap(([cls, items]) => items.map(([a, b, html]) => {
+  const e = el('div', 'slot ' + cls, hud, html);
+  return { a, b, e };
+}));
+
+const packet = document.getElementById('packet');
+const stepEl = document.getElementById('step');
+
+function lerpKeys(keys, t) {
+  if (t <= keys[0][0]) return keys[0].slice(1);
+  for (let i = 1; i < keys.length; i++) {
+    if (t <= keys[i][0]) {
+      const [a, ...va] = keys[i - 1], [b, ...vb] = keys[i];
+      const u = inOut((t - a) / (b - a || 1));
+      return va.map((v, j) => v + (vb[j] - v) * u);
+    }
+  }
+  return keys[keys.length - 1].slice(1);
+}
+
+function render(v) {
+  const t = storyTime(v);
+  const io = 1 - outCubic((t - 7.9) / 0.6);
+  const intro = document.getElementById('intro');
+  intro.style.opacity = io; intro.style.display = io <= 0 ? 'none' : 'flex';
+  document.getElementById('beat2').style.opacity = outCubic((t - 1.8) / 0.7);
+  document.getElementById('beat3').style.opacity = outCubic((t - 4.0) / 0.7);
+  document.getElementById('cur').style.opacity = Math.floor(t * 2) % 2 ? 0 : 1;
+  const wo = outCubic((t - 8.2) / 0.8);
+  hud.style.opacity = wo;
+
+  const [s, cx, cy] = lerpKeys(CAM, t);
+  world.style.transform = `translate(${cx}px, ${cy}px) scale(${s})`;
+  world.style.opacity = wo;
+
+  for (const { b, e } of blockEls) {
+    const p = (t - b.t0) / 0.9;
+    if (p <= 0) { e.style.opacity = 0; continue; }
+    const k = outBack(p, b.s ?? 1.1);
+    let dx = b.from[0] * (1 - k), dy = b.from[1] * (1 - k), op = clamp(p * 3);
+    if (b.t1 != null) {
+      const q = inCubic((t - b.t1) / 0.8);
+      dx += b.to[0] * q; dy += b.to[1] * q; op *= 1 - clamp((t - b.t1) / 0.8);
+    }
+    const snap = t > b.t0 + 0.85 ? Math.max(0, 1 - (t - b.t0 - 0.85) / 0.7) : 0;
+    let border = `var(--s1)`;
+    let glow = snap;
+    for (const { g } of badgeEls.filter(x => x.g.on === b.id)) {
+      if (t >= g.t0 && t < g.t1) { border = `var(--${g.c})`; glow = Math.max(glow, 0.6); }
+    }
+    if (snap > 0.05) border = `var(--${b.c})`;
+    e.style.opacity = op;
+    if (b.typed) b.lnEls.forEach((l, i) => { l.style.opacity = clamp((t - b.t0 - 0.5 - i * 0.4) / 0.25); });
+    e.style.transform = `translate(${dx}px, ${dy}px)`;
+    e.style.borderColor = border;
+    e.style.boxShadow = `0 18px 40px rgba(24,25,38,.55), 0 0 ${28 * glow}px ${6 * glow}px color-mix(in srgb, var(--${b.c}) ${Math.round(45 * glow)}%, transparent)`;
+  }
+
+  for (const { g, e } of badgeEls) {
+    e.style.opacity = clamp((t - g.t0) / 0.2) * (1 - clamp((t - g.t1 + 0.2) / 0.2));
+  }
+
+  for (const { l, p } of linkEls) {
+    const u = outCubic((t - l.t0) / 0.6);
+    const off = l.t1 != null ? clamp((t - l.t1) / 0.3) : 0;
+    if (l.dash) { p.style.opacity = u * (t < 56 ? 1 : 1 - clamp((t - 56) / 0.4)); }
+    else { p.setAttribute('stroke-dasharray', '1 1'); p.setAttribute('stroke-dashoffset', String(1 - u)); p.style.opacity = 1 - off; }
+  }
+
+  for (const { l, e } of labelEls) e.style.opacity = outCubic((t - l.t0) / 0.6);
+
+  const pv = t >= 43 && t < 56 ? Math.min(clamp((t - 43) / 0.3), 1 - clamp((t - 55.6) / 0.4)) : 0;
+  const [px, py] = lerpKeys(ROUTE.map(r => [r[0], r[1], r[2]]), t);
+  packet.style.opacity = pv; packet.style.left = px + 'px'; packet.style.top = py + 'px';
+
+  for (const { a, b, e } of slotEls) {
+    const v = Math.min(outCubic((t - a) / 0.35), 1 - clamp((t - (b - 0.2)) / 0.2));
+    e.style.opacity = Math.max(v, 0);
+    e.style.transform = `translateY(${(1 - outCubic((t - a) / 0.35)) * 14}px)`;
+  }
+
+  let st = '';
+  for (const [a, n] of STEPS) if (t >= a) st = n;
+  stepEl.textContent = st ? `${st} / 08` : '';
+
+  document.getElementById('progress').style.width = (v / TOTAL * 100) + '%';
+}
+window.SEGS = SEGS;
+window.setNarration = setNarration;
+window.render = render;
+setNarration(null);
+const q = new URLSearchParams(location.search);
+render(q.has('t') ? +q.get('t') : 0);
+</script>
+</body>
+</html>
