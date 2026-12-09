@@ -23,7 +23,8 @@ re-run any time to pick up repo updates.
 
 The Python hooks need these tools on `PATH`. Without them, the stop gate blocks with `command not found`.
 
-- [complexipy](https://github.com/rohaquinlop/complexipy), used by `py-post-edit.sh` and `py-stop-gate.sh`: `uv tool install complexipy`
+- [ruff](https://docs.astral.sh/ruff/) and [ty](https://docs.astral.sh/ty/), used by `py-stop-gate.sh`: `uv tool install ruff`, `uv tool install ty`
+- [complexipy](https://github.com/rohaquinlop/complexipy), used by `py-stop-gate.sh`: `uv tool install complexipy`
 - [jscpd](https://github.com/kucherenko/jscpd) v4, used by `py-stop-gate.sh`: `bun add -g jscpd@4` (v5 adds color codes to its output)
 
 `install.sh` needs [jq](https://jqlang.org) for the `strip-automode` git filter and stops if it is missing.
@@ -35,8 +36,8 @@ The Python hooks need these tools on `PATH`. Without them, the stop gate blocks 
 - `claude/statusline.sh` — git branch, context usage, rate limit status line
 - `claude/hooks/` — session hooks (`herdr-agent-state.sh` is a no-op unless
   the [herdr](https://herdr.app) terminal integration env vars are set;
-  safe to keep even without herdr installed). `py-post-edit.sh` and
-  `py-stop-gate.sh` run ruff, ty, complexipy, pytest and jscpd in Python
+  safe to keep even without herdr installed). `py-stop-gate.sh` runs ruff,
+  ty, pytest, complexipy and jscpd once, when Claude stops, in Python
   projects (`pyproject.toml`) only. `guard-bash.py` (needs
   [uv](https://docs.astral.sh/uv/)) checks every Bash call and denies or
   asks on risky git, `gh pr merge`, and `python`/`pip` commands; extend it
@@ -44,7 +45,7 @@ The Python hooks need these tools on `PATH`. Without them, the stop gate blocks 
   records chat approval for branch, push and default-branch commit asks.
   Tests: `uv run pytest`
 - `claude/skills/` — reusable skills (git commit conventions, PR creation,
-  handoff docs, etc.)
+  handoff docs, explainer videos, social cards, etc.)
 
 ## What's intentionally excluded
 
