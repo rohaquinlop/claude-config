@@ -48,13 +48,22 @@ collect() {
 == $1 failed ==
 $(grep -v '^    at ' "$state/$1.log")"
 }
+on_files() {
+	printf '%s\n' "$files" | tr '\n' '\0' | limited xargs -0 sh -c '"$@"' _ "$@"
+}
 pytest_gate >"$state/pytest.log" 2>&1 &
 pytest_pid=$!
-printf '%s\n' "$files" | tr '\n' '\0' | limited xargs -0 sh -c 'complexipy --failed --plain "$@"' _ >"$state/complexipy.log" 2>&1 &
+on_files ruff check --force-exclude -q >"$state/ruff.log" 2>&1 &
+ruff_pid=$!
+on_files ty check --force-exclude >"$state/ty.log" 2>&1 &
+ty_pid=$!
+on_files complexipy --failed --plain >"$state/complexipy.log" 2>&1 &
 complexipy_pid=$!
-printf '%s\n' "$files" | tr '\n' '\0' | limited xargs -0 sh -c 'jscpd --min-lines 5 --threshold 3 --reporters console "$@"' _ >"$state/jscpd.log" 2>&1 &
+on_files jscpd --min-lines 5 --threshold 3 --reporters console >"$state/jscpd.log" 2>&1 &
 jscpd_pid=$!
 collect pytest "$pytest_pid"
+collect ruff "$ruff_pid"
+collect ty "$ty_pid"
 collect complexipy "$complexipy_pid"
 collect jscpd "$jscpd_pid"
 

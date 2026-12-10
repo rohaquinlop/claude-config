@@ -1,0 +1,114 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --w: 1080px; --h: 1080px; --bg: #f0efea; --ink: #18191a; --muted: #6b6e70; --rule: #18191a; --accent: #c2410c; --axis: #c9c8c2; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--ink); font-family: "IBM Plex Sans", sans-serif; }
+  .slide { width: var(--w); height: var(--h); padding: 72px 96px 0; position: relative; overflow: hidden; break-after: page; }
+  .brand { display: flex; align-items: center; gap: 26px; margin-bottom: 36px; }
+  .brand img { width: 48px; height: 48px; }
+  .brand span { font-family: "IBM Plex Mono", monospace; font-size: 32px; }
+  .hero { font-weight: 600; letter-spacing: -0.04em; line-height: 0.9; }
+  .lead { font-size: 34px; line-height: 1.3; }
+  hr { border: 0; border-top: 2px solid var(--rule); margin: 28px 0; }
+  .page { position: absolute; bottom: 56px; left: 96px; right: 96px; display: flex; justify-content: space-between; font-family: "IBM Plex Mono", monospace; font-size: 24px; color: var(--muted); }
+  svg text { font-family: "IBM Plex Mono", monospace; }
+  .stat-row { display: flex; gap: 64px; }
+  .stat-row div { flex: 1; }
+  .stat-num { font-size: 68px; font-weight: 600; letter-spacing: -0.03em; }
+  .stat-lbl { font-size: 28px; color: var(--muted); margin-top: 4px; }
+  .user { font-size: 84px; }
+  .repo { font-family: "IBM Plex Mono", monospace; font-size: 26px; color: var(--muted); margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<!-- Pattern 1: stat + chart -->
+<section class="slide">
+  <div class="brand"><img src="icon.svg"><span>project-name</span></div>
+  <div style="display:flex;align-items:baseline;gap:28px">
+    <span class="hero" style="font-size:160px">8M</span>
+    <span style="font-size:48px">downloads</span>
+  </div>
+  <p class="lead" style="margin-top:24px">First line of the lead.<br>Second line of the lead.</p>
+  <svg id="chart" width="888" height="230" style="margin-top:28px;overflow:visible"></svg>
+  <hr style="margin-top:36px">
+  <div class="stat-row">
+    <div><div class="stat-num">545K</div><div class="stat-lbl">downloads last week</div></div>
+    <div><div class="stat-num">1.8M</div><div class="stat-lbl">in the last 4 weeks</div></div>
+  </div>
+  <div class="page"><span>Source of the data, date range</span><span>1/3</span></div>
+</section>
+
+<!-- Pattern 2: who uses it -->
+<section class="slide">
+  <div class="brand"><img src="icon.svg"><span>project-name</span></div>
+  <p class="lead" style="font-size:46px;font-weight:500">Short heading<br>on two lines.</p>
+  <hr style="margin-top:36px">
+  <div class="hero user">UserOne</div>
+  <div class="repo">owner/repo</div>
+  <p class="lead" style="margin-top:18px">How they use it,<br>in one or two lines.</p>
+  <hr>
+  <div class="hero user">UserTwo</div>
+  <div class="repo">owner/repo</div>
+  <p class="lead" style="margin-top:18px">How they use it,<br>in one or two lines.</p>
+  <div class="page"><span>github.com/owner/project</span><span>2/3</span></div>
+</section>
+
+<!-- Pattern 3: release -->
+<section class="slide">
+  <div class="brand"><img src="icon.svg"><span>project-name</span></div>
+  <div style="display:flex;align-items:baseline;gap:32px"><span class="hero" style="font-size:190px;letter-spacing:-0.05em">1.0.0</span><span class="hero" style="font-size:80px">is out.</span></div>
+  <hr style="margin-top:36px">
+  <p class="lead">First change from the<br>release notes.</p>
+  <hr>
+  <p class="lead">Second change from the<br>release notes.</p>
+  <hr>
+  <p class="lead">Third change from the<br>release notes.</p>
+  <div class="page"><span>github.com/owner/project</span><span>3/3</span></div>
+</section>
+
+<script>
+  // Chart settings: the value whose first crossing gets a marker, and the label text.
+  const CHART = { markAt: 1e6, markLabel: "1M · Dec 2025", lastLabel: "8M · Nov 2026", years: ["2025", "2026"] };
+  let DATA = [];
+  try { DATA = DATA_PLACEHOLDER; } catch (e) {}
+  const svg = document.getElementById("chart");
+  if (svg && DATA.length > 1) drawChart(svg, DATA);
+
+  function drawChart(svg, data) {
+    const W = Number(svg.getAttribute("width")), H = Number(svg.getAttribute("height")) - 40, ns = "http://www.w3.org/2000/svg";
+    const t0 = Date.parse(data[0][0]), t1 = Date.parse(data[data.length - 1][0]);
+    let cum = 0;
+    const pts = data.map(([d, v]) => { cum += v; return [d, cum]; });
+    const x = d => (Date.parse(d) - t0) / (t1 - t0) * W;
+    const y = v => H - v / cum * (H - 30);
+    const el = (tag, attrs, text) => {
+      const e = document.createElementNS(ns, tag);
+      for (const k in attrs) e.setAttribute(k, attrs[k]);
+      if (text) e.textContent = text;
+      svg.appendChild(e);
+    };
+    el("line", { x1: 0, x2: W, y1: H, y2: H, stroke: "var(--axis)", "stroke-width": 2 });
+    el("text", { x: 0, y: H + 42, "font-size": 28, fill: "var(--muted)" }, data[0][0].slice(0, 4));
+    for (const yr of CHART.years) {
+      const xx = x(yr + "-01-01");
+      el("line", { x1: xx, x2: xx, y1: H, y2: H + 12, stroke: "var(--axis)", "stroke-width": 2 });
+      el("text", { x: xx + 8, y: H + 42, "font-size": 28, fill: "var(--muted)" }, yr);
+    }
+    el("path", { d: "M" + pts.map(([d, v]) => `${x(d).toFixed(1)},${y(v).toFixed(1)}`).join("L"), fill: "none", stroke: "var(--ink)", "stroke-width": 4, "stroke-linejoin": "round", "stroke-linecap": "round" });
+    const mark = ([d, v], label, dy) => {
+      el("line", { x1: x(d), x2: x(d), y1: y(v), y2: y(v) + dy, stroke: "var(--accent)", "stroke-width": 2 });
+      el("circle", { cx: x(d), cy: y(v), r: 8, fill: "var(--accent)" });
+      el("text", { x: x(d) - 10, y: y(v) + dy - 10, "font-size": 30, fill: "var(--ink)", "text-anchor": "end" }, label);
+    };
+    const crossing = pts.find(([, v]) => v >= CHART.markAt);
+    if (crossing) mark(crossing, CHART.markLabel, -70);
+    mark(pts[pts.length - 1], CHART.lastLabel, -24);
+  }
+</script>
+</body>
+</html>
